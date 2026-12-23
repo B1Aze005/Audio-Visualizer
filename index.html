@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Audio Visualizer</title>
+    </head>
+
+    <body>
+        <input type="file" id="file" accept="audio/*">
+        <audio id="audio" controls></audio>
+        <canvas id="canvas" width="900" height="300"></canvas>
+    
+        <script>
+            const file = document.getElementById("file");
+            const audio = document.getElementById("audio");
+            const canvas = document.getElementById("canvas");
+            const ctx = canvas.getContext("2d");
+            canvas.style.backgroundColor = "black";
+
+            file.onchange = () => {
+                if(!file.files.length) return;
+                audio.src = URL.createObjectURL(file.files[0]);    
+            };
+
+            let audioCtx; //allows us to interact with browser's audio
+            let analyzer; //audio analyzer
+            let data; //frequency data
+
+            audio.onplay = () => {
+                if(!audioCtx){
+                    audioCtx = new AudioContext();
+
+                    const source = audioCtx.createMediaElementSource(audio);
+                    analyzer = audioCtx.createAnalyser();
+
+                    source.connect(analyzer); //connect analyzer to audio
+                    analyzer.connect(audioCtx.destination); //send to speakers
+               
+                    analyzer.fftSize = 128; // math the makes the analyer work
+
+                    data = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies
+
+
+                    draw();
+                }
+
+                audioCtx.resume();
+            };
+
+            function draw() {
+                analyzer.getByteFrequencyData(data);
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);//erases the canvas
+                const barWidth = canvas.width / data.length; //sets the width of a bar
+
+
+                for(let i=0; i<data.length; i++){ //loops through each frequency in the data array
+                    const height = data[i];
+                    ctx.beginPath();
+                    ctx.arc(
+                        i*barWidth*1.5, 
+                        canvas.height - height, 
+                        height/5,
+                        0, 
+                        2*Math.PI
+                    );//creates one bar
+                    
+                    ctx.fillStyle = `hsl(${i/data.length * 360 + 5}, 80%, 60%)`;
+                    ctx.fill();    
+                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = "white";
+                    ctx.stroke();
+                }
+                requestAnimationFrame(draw);
+            }
+
+        </script>    
+    </body>
+</html>
